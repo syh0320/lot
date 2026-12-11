@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자재 LOT 조회</title>
+<meta name="claude:search" content="자재 LOT 조회 카드. 자재 라벨의 QR을 휴대폰으로 찍으면 열리는 페이지로, LOT 번호와 입고일, 입고 후 경과일, 품명, 거래처, 판정을 한 장의 카드로 크게 보여 줍니다. 선입선출 확인용 자재 이력 카드입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 현장용, 짧고 분명하게. IDEA: 자재 팔레트에 붙는 입고 태그. PICTURE: 입고일과 경과일이 크게 박힌 태그 카드.
+   COLOUR: stone 바탕, 검정 글자, brick 강조, 흰 카드. TYPE: Noto Sans KR 900/700/400. LAYOUT: 한 화면 한 장 카드, 휴대폰 우선. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--card:light-dark(#fff,#24211e);--ink:light-dark(#141414,#f1eee9);--mute:light-dark(#6b665f,#a9a39a);--brick:#c8371e;--ok:light-dark(#1d7a46,#5cc98a);--line:light-dark(#d9d4cc,#3a3530)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;min-height:100vh}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.wrap{max-width:520px;margin:0 auto;padding:max(4vw,16px)}
+.tag{background:var(--card);border-radius:6px;overflow:hidden;box-shadow:0 1px 0 var(--line),0 10px 30px -18px rgba(0,0,0,.45);animation:in .35s ease-out}
+@keyframes in{from{transform:translateY(8px);opacity:0}}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.lot{font-weight:900;font-size:22px;letter-spacing:.2px;white-space:nowrap}
+.jud{font-weight:700;font-size:14px;padding:4px 12px;border-radius:999px;border:2px solid currentColor;white-space:nowrap}
+.jud.ok{color:var(--ok)}.jud.ng{color:var(--brick)}
+.date{padding:22px 18px 18px;background:var(--brick);color:#fff}
+.date small{display:block;font-size:14px;opacity:.85}
+.date b{display:block;font-size:clamp(36px,11vw,52px);line-height:1.05;font-weight:900;white-space:nowrap}
+.date span{display:inline-block;margin-top:8px;font-weight:700;font-size:18px;background:rgba(0,0,0,.18);padding:3px 10px;border-radius:4px}
+dl{margin:0;padding:6px 18px 14px}
+dl div{display:grid;grid-template-columns:5.5em 1fr;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+dl div:last-child{border-bottom:0}
+dt{color:var(--mute);font-size:14px}dd{margin:0;font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.note{color:var(--mute);font-size:13px;margin:14px 2px 0}
+.empty{background:var(--card);border-radius:6px;padding:26px 20px}
+.empty h1{font-size:24px;line-height:1.2;margin:0 0 8px}
+.ng-box{margin:0 18px 14px;padding:12px 14px;border-radius:4px;background:light-dark(#fbe3dd,#3a1d16);color:var(--brick);font-weight:700}
+</style>
+<main class="wrap" id="app">
+  <div class="empty"><h1>자재 LOT 조회</h1><p>자재 라벨의 QR 코드를 휴대폰 카메라로 찍으면 이 화면에 입고일·품명·거래처가 표시됩니다.</p></div>
+</main>
+<script>
+{
+  const app=document.getElementById('app');
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function decode(h){
+    const m=/^#?l-([0-9a-f]+)$/i.exec(h||''); if(!m||m[1].length%2) return null;
+    const hex=m[1], bytes=new Uint8Array(hex.length/2);
+    for(let i=0;i<bytes.length;i++) bytes[i]=parseInt(hex.substr(i*2,2),16);
+    try{ const f=new TextDecoder('utf-8',{fatal:true}).decode(bytes).split('|'); return f.length>=2?f:null; }catch(e){ return null; }
+  }
+  function daysSince(s){
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||''); if(!m) return null;
+    const d=new Date(+m[1],+m[2]-1,+m[3]); const t=new Date(); const today=new Date(t.getFullYear(),t.getMonth(),t.getDate());
+    return Math.round((today-d)/86400000);
+  }
+  function render(){
+    const f=decode(location.hash); if(!f) return;
+    const [lot,date,name,vendor,jud]=f;
+    const n=daysSince(date), ng=(jud||'').includes('불합격');
+    app.innerHTML=`<article class="tag">
+      <div class="head"><div class="lot">${esc(lot)}</div>${jud?`<div class="jud ${ng?'ng':'ok'}">${esc(jud)}</div>`:''}</div>
+      <div class="date"><small>입고일 (인수검사일)</small><b>${esc(date||'-')}</b>${n!==null&&n>=0?`<span>입고 후 ${n}일 경과</span>`:''}</div>
+      ${ng?'<div class="ng-box">불합격 자재 — 사용 금지</div>':''}
+      <dl><div><dt>품명·색상</dt><dd>${esc(name||'-')}</dd></div><div><dt>거래처</dt><dd>${esc(vendor||'-')}</dd></div></dl>
+    </article><p class="note">선입선출: 입고일이 빠른(경과일이 큰) 자재부터 사용. 표시 내용은 라벨 출력 시점 기준입니다.</p>`;
+  }
+  render(); addEventListener('hashchange',render);
+}
+</script>
+</body></html>
